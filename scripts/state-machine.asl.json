@@ -1,0 +1,294 @@
+{
+  "Comment": "Lifestyle Generator — image pipeline: LS1+LS2 sequential, LS3 independent, companions best-effort",
+  "TimeoutSeconds": 7200,
+  "StartAt": "UpdateStatus",
+  "States": {
+
+    "UpdateStatus": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:eu-west-2:781856668016:function:lifestyle-pipeline-update-status",
+      "TimeoutSeconds": 60,
+      "Next": "GenerateAllSlots",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "Next": "NotifyFailure",
+          "ResultPath": "$.errorInfo"
+        }
+      ]
+    },
+
+    "GenerateAllSlots": {
+      "Type": "Parallel",
+      "Branches": [
+        {
+          "StartAt": "SubmitLS1",
+          "States": {
+            "SubmitLS1": {
+              "Type": "Task",
+              "Resource": "arn:aws:lambda:eu-west-2:781856668016:function:lifestyle-pipeline-submit-slot",
+              "Parameters": {
+                "salesCode.$": "$.salesCode",
+                "jobId.$": "$.jobId",
+                "resolution.$": "$.resolution",
+                "extras.$": "$.extras",
+                "brand.$": "$.brand",
+                "range.$": "$.range",
+                "slots.$": "$.slots",
+                "cutoutUrl.$": "$.cutoutUrl",
+                "existingLs1Url.$": "$.existingLs1Url",
+                "existingLs2Url.$": "$.existingLs2Url",
+                "existingLs3Url.$": "$.existingLs3Url",
+                "hasLifestyle1.$": "$.hasLifestyle1",
+                "slot": "ls1",
+                "variantId.$": "$$.Execution.Input.variantId"
+              },
+              "TimeoutSeconds": 60,
+              "Next": "WaitForLS1"
+            },
+            "WaitForLS1": {
+              "Type": "Wait",
+              "Seconds": 15,
+              "Next": "CheckLS1Status"
+            },
+            "CheckLS1Status": {
+              "Type": "Task",
+              "Resource": "arn:aws:lambda:eu-west-2:781856668016:function:lifestyle-pipeline-check-status",
+              "TimeoutSeconds": 60,
+              "Next": "IsLS1Done"
+            },
+            "IsLS1Done": {
+              "Type": "Choice",
+              "Choices": [
+                {
+                  "Variable": "$.kieState",
+                  "StringEquals": "success",
+                  "Next": "SubmitLS2"
+                },
+                {
+                  "Variable": "$.kieState",
+                  "StringEquals": "resubmit",
+                  "Next": "SubmitLS1"
+                }
+              ],
+              "Default": "WaitForLS1"
+            },
+            "SubmitLS2": {
+              "Type": "Task",
+              "Resource": "arn:aws:lambda:eu-west-2:781856668016:function:lifestyle-pipeline-submit-slot",
+              "Parameters": {
+                "salesCode.$": "$.salesCode",
+                "jobId.$": "$.jobId",
+                "resolution.$": "$.resolution",
+                "extras.$": "$.extras",
+                "slot": "ls2",
+                "ls1ResultUrl.$": "$.ls1ResultUrl",
+                "cutoutUrl.$": "$$.Execution.Input.cutoutUrl",
+                "slots.$": "$$.Execution.Input.slots",
+                "existingLs2Url.$": "$$.Execution.Input.existingLs2Url",
+                "ls1IncludedCompanions.$": "$.ls1IncludedCompanions",
+                "variantId.$": "$$.Execution.Input.variantId"
+              },
+              "TimeoutSeconds": 60,
+              "Next": "WaitForLS2"
+            },
+            "WaitForLS2": {
+              "Type": "Wait",
+              "Seconds": 15,
+              "Next": "CheckLS2Status"
+            },
+            "CheckLS2Status": {
+              "Type": "Task",
+              "Resource": "arn:aws:lambda:eu-west-2:781856668016:function:lifestyle-pipeline-check-status",
+              "TimeoutSeconds": 60,
+              "Next": "IsLS2Done"
+            },
+            "IsLS2Done": {
+              "Type": "Choice",
+              "Choices": [
+                {
+                  "Variable": "$.kieState",
+                  "StringEquals": "success",
+                  "Next": "LS12Succeed"
+                },
+                {
+                  "Variable": "$.kieState",
+                  "StringEquals": "resubmit",
+                  "Next": "SubmitLS2"
+                }
+              ],
+              "Default": "WaitForLS2"
+            },
+            "LS12Succeed": {
+              "Type": "Succeed"
+            }
+          }
+        },
+
+        {
+          "StartAt": "SubmitLS3",
+          "States": {
+            "SubmitLS3": {
+              "Type": "Task",
+              "Resource": "arn:aws:lambda:eu-west-2:781856668016:function:lifestyle-pipeline-submit-slot",
+              "Parameters": {
+                "salesCode.$": "$.salesCode",
+                "jobId.$": "$.jobId",
+                "resolution.$": "$.resolution",
+                "extras.$": "$.extras",
+                "cutoutUrl.$": "$.cutoutUrl",
+                "slots.$": "$.slots",
+                "existingLs3Url.$": "$.existingLs3Url",
+                "slot": "ls3",
+                "variantId.$": "$$.Execution.Input.variantId"
+              },
+              "TimeoutSeconds": 60,
+              "Next": "WaitForLS3"
+            },
+            "WaitForLS3": {
+              "Type": "Wait",
+              "Seconds": 15,
+              "Next": "CheckLS3Status"
+            },
+            "CheckLS3Status": {
+              "Type": "Task",
+              "Resource": "arn:aws:lambda:eu-west-2:781856668016:function:lifestyle-pipeline-check-status",
+              "TimeoutSeconds": 60,
+              "Next": "IsLS3Done"
+            },
+            "IsLS3Done": {
+              "Type": "Choice",
+              "Choices": [
+                {
+                  "Variable": "$.kieState",
+                  "StringEquals": "success",
+                  "Next": "LS3Succeed"
+                },
+                {
+                  "Variable": "$.kieState",
+                  "StringEquals": "resubmit",
+                  "Next": "SubmitLS3"
+                }
+              ],
+              "Default": "WaitForLS3"
+            },
+            "LS3Succeed": {
+              "Type": "Succeed"
+            }
+          }
+        },
+
+        {
+          "StartAt": "SubmitCompanions",
+          "States": {
+            "SubmitCompanions": {
+              "Type": "Task",
+              "Resource": "arn:aws:lambda:eu-west-2:781856668016:function:lifestyle-pipeline-submit-companions",
+              "Parameters": {
+                "salesCode.$": "$.salesCode",
+                "jobId.$": "$.jobId",
+                "resolution.$": "$.resolution",
+                "brand.$": "$.brand",
+                "range.$": "$.range",
+                "variantId.$": "$$.Execution.Input.variantId"
+              },
+              "TimeoutSeconds": 60,
+              "Next": "WaitForCompanions"
+            },
+            "WaitForCompanions": {
+              "Type": "Wait",
+              "Seconds": 15,
+              "Next": "CheckCompanionsStatus"
+            },
+            "CheckCompanionsStatus": {
+              "Type": "Task",
+              "Resource": "arn:aws:lambda:eu-west-2:781856668016:function:lifestyle-pipeline-check-companions",
+              "TimeoutSeconds": 60,
+              "Next": "AreCompanionsDone"
+            },
+            "AreCompanionsDone": {
+              "Type": "Choice",
+              "Choices": [
+                {
+                  "Variable": "$.companionsAllDone",
+                  "BooleanEquals": true,
+                  "Next": "CompanionsSucceed"
+                }
+              ],
+              "Default": "WaitForCompanions"
+            },
+            "CompanionsSucceed": {
+              "Type": "Succeed"
+            }
+          }
+        }
+      ],
+
+      "Next": "MergeResults",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "Next": "NotifyFailure",
+          "ResultPath": "$.errorInfo"
+        }
+      ]
+    },
+
+    "MergeResults": {
+      "Type": "Pass",
+      "Parameters": {
+        "salesCode.$": "$[0].salesCode",
+        "jobId.$": "$[0].jobId",
+        "ls1ResultUrl.$": "$[0].ls1ResultUrl",
+        "ls2ResultUrl.$": "$[0].ls2ResultUrl",
+        "ls3ResultUrl.$": "$[1].ls3ResultUrl",
+        "companions.$": "$[2].companions",
+        "ls1IncludedCompanions.$": "$[0].ls1IncludedCompanions",
+        "variantId.$": "$$.Execution.Input.variantId"
+      },
+      "Next": "MarkComplete"
+    },
+
+    "MarkComplete": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:eu-west-2:781856668016:function:lifestyle-pipeline-mark-complete",
+      "Parameters": {
+        "salesCode.$": "$.salesCode",
+        "jobId.$": "$.jobId",
+        "ls1ResultUrl.$": "$.ls1ResultUrl",
+        "ls2ResultUrl.$": "$.ls2ResultUrl",
+        "ls3ResultUrl.$": "$.ls3ResultUrl",
+        "companions.$": "$.companions",
+        "ls1IncludedCompanions.$": "$.ls1IncludedCompanions",
+        "variantId.$": "$.variantId"
+      },
+      "TimeoutSeconds": 60,
+      "Next": "PipelineSucceeded",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "Next": "NotifyFailure",
+          "ResultPath": "$.errorInfo"
+        }
+      ]
+    },
+
+    "PipelineSucceeded": {
+      "Type": "Succeed"
+    },
+
+    "NotifyFailure": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:eu-west-2:781856668016:function:lifestyle-pipeline-notify-failure",
+      "Parameters": {
+        "salesCode.$": "$$.Execution.Input.salesCode",
+        "jobId.$": "$$.Execution.Input.jobId",
+        "variantId.$": "$$.Execution.Input.variantId",
+        "errorInfo.$": "$.errorInfo"
+      },
+      "TimeoutSeconds": 30,
+      "End": true
+    }
+
+  }
+}

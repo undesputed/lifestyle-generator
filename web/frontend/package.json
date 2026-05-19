@@ -1,0 +1,24 @@
+{
+  "name": "lifestyle-generator-frontend",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "deploy": "vite build && aws s3 sync dist/ s3://lifestyle-generator-frontend --delete --profile lifestyle-generator && aws cloudfront create-invalidation --distribution-id E1VW1NNVKBKJY3 --paths '/*' --profile lifestyle-generator"
+  },
+  "dependencies": {
+    "amazon-cognito-identity-js": "^6.3.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-router-dom": "^7.13.0",
+    "recharts": "^3.8.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^4.5.0",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0"
+  }
+}

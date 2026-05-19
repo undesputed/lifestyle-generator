@@ -1,0 +1,27 @@
+{
+  "name": "lifestyle-generator-api",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/handler.ts --bundle --platform=node --target=node20 --outfile=dist/handler.mjs --format=esm --external:@aws-sdk/*",
+    "serve": "npm run build && node scripts/local-server.mjs",
+    "serve:no-build": "node scripts/local-server.mjs",
+    "deploy": "npm run build && cd dist && zip -r ../function.zip handler.mjs && cd .. && aws lambda update-function-code --function-name lifestyle-generator-api --zip-file fileb://function.zip --region eu-west-2 --profile lifestyle-generator && aws lambda wait function-updated --function-name lifestyle-generator-api --region eu-west-2 --profile lifestyle-generator && aws lambda update-function-configuration --function-name lifestyle-generator-api --handler handler.handler --region eu-west-2 --profile lifestyle-generator > /dev/null"
+  },
+  "dependencies": {
+    "@aws-sdk/client-cognito-identity-provider": "^3.0.0",
+    "@aws-sdk/client-dynamodb": "^3.0.0",
+    "@aws-sdk/client-s3": "^3.0.0",
+    "@aws-sdk/client-sfn": "^3.0.0",
+    "@aws-sdk/client-sns": "^3.0.0",
+    "@aws-sdk/client-sqs": "^3.0.0",
+    "@aws-sdk/client-ssm": "^3.0.0",
+    "@aws-sdk/util-dynamodb": "^3.0.0",
+    "aws-jwt-verify": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.7.0"
+  }
+}

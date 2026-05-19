@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+*.zip
+*.log
+.DS_Store
+web/frontend/dist/
+web/backend/dist/
+web/backend/function.zip
